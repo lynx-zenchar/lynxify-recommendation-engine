@@ -1,0 +1,4 @@
+services:
+  index:
+    network_mode: !reset null
+    networks: [navidrome]

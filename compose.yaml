@@ -1,0 +1,80 @@
+name: lynxify-m1
+services:
+  worker:
+    command: ["serve"]
+    environment:
+      MUSIC_FOLDER: "${MUSIC_FOLDER:-ABBA}"
+    build: .
+    network_mode: none
+    cpus: 8
+    mem_limit: 6g
+    memswap_limit: 6g
+    read_only: true
+    user: "${BENCH_USER:-1000:1000}"
+    cap_drop: [ALL]
+    tmpfs: [/tmp]
+    volumes:
+      - type: bind
+        source: /mnt/hdd1/media/music
+        target: /music
+        read_only: true
+        bind:
+          create_host_path: false
+      - ./models:/models:ro
+      - ./benchmarks/results:/results
+      - /srv/services/lynxify-engine/data:/data
+  index:
+    build: .
+    entrypoint: [python, -m, lynxify_engine.index]
+    network_mode: none
+    cpus: 1
+    mem_limit: 512m
+    memswap_limit: 512m
+    read_only: true
+    user: "${BENCH_USER:-1000:1000}"
+    cap_drop: [ALL]
+    tmpfs: [/tmp]
+    profiles: [catalog]
+    volumes:
+      - type: bind
+        source: /mnt/hdd1/media/music
+        target: /music
+        read_only: true
+        bind:
+          create_host_path: false
+      - /srv/services/lynxify-engine/data:/data
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile.api
+    ports:
+      - "127.0.0.1:8765:8765"
+      - "192.168.1.217:8765:8765"
+      - "100.93.6.100:8765:8765"
+    networks: [navidrome]
+    environment:
+      ENGINE_ADMINS: "${ENGINE_ADMINS:-}"
+      MUSIC_FOLDER: "${MUSIC_FOLDER:-ABBA}"
+      NAVIDROME_URL: "http://navidrome:4533"
+    volumes:
+      - type: bind
+        source: /srv/services/lynxify-engine/data/${MUSIC_FOLDER:-ABBA}
+        target: /catalog
+        bind:
+          create_host_path: false
+    user: "${BENCH_USER:-1000:1000}"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    tmpfs: [/tmp]
+    cpus: 1
+    mem_limit: 512m
+    healthcheck:
+      test: ["CMD","python","-c","import urllib.request; urllib.request.urlopen('http://127.0.0.1:8765/api/v1/health', timeout=3)"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+networks:
+  navidrome:
+    external: true
+    name: navidrome_default

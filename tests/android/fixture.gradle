@@ -1,0 +1,7 @@
+def sourceFile = new File(initscript.sourceFile.parentFile, "LiveEngineTest.kt")
+allprojects {
+    tasks.configureEach { task ->
+        if (task.name == 'compileDebugUnitTestKotlin') task.source(sourceFile)
+        if (task.name == 'testDebugUnitTest') task.inputs.property("fixturePort", System.getenv("LYNX_FIXTURE_PORT"))
+    }
+}

@@ -1,0 +1,192 @@
+.mapLoad {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  gap: 20px;
+  min-height: 55vh;
+  color: var(--accent);
+}
+.mapTools,
+.mapTools label,
+.mapZoom,
+.mapItem {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.mapTools {
+  flex-wrap: wrap;
+  margin-bottom: 16px;
+}
+.mapTools .search {
+  width: min(350px, 100%);
+}
+.mapTools label {
+  color: #bbc4bd;
+  font-size: 13px;
+}
+.mapTools select {
+  margin: 0;
+  height: 38px;
+  width: auto;
+}
+.mapTools code {
+  margin-left: auto;
+  font-size: 12px;
+}
+.mapSplit {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(260px, 25vw, 340px);
+  gap: 16px;
+  --height: clamp(460px, calc(100dvh - 232px), 920px);
+}
+.mapStage,
+.mapInfo {
+  height: var(--height);
+}
+.mapStage {
+  position: relative;
+  overflow: hidden;
+  border-radius: 16px;
+  border: 1px solid var(--edge);
+  background:
+    radial-gradient(#798e7938 0.85px, transparent 1px) center / 24px 24px,
+    #101411;
+}
+.mapStage canvas,
+.mapOverlay {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.mapStage canvas {
+  touch-action: none;
+  cursor: crosshair;
+}
+.mapStage canvas:active {
+  cursor: grabbing;
+}
+.mapOverlay,
+.mapTip {
+  pointer-events: none;
+}
+.mapTip {
+  position: absolute;
+  width: 216px;
+  border: 1px solid #465349;
+  background: #101411f5;
+  box-shadow: 0 5px 16px #0006;
+  border-radius: 9px;
+  padding: 9px 12px;
+  font-size: 13px;
+}
+.mapZoom {
+  position: absolute;
+  left: 12px;
+  bottom: 12px;
+  gap: 4px;
+  padding: 4px;
+  background: #101411de;
+  border-radius: 12px;
+}
+.mapZoom code {
+  font-size: 12px;
+  padding: 0 9px;
+}
+.mapInfo.panel {
+  padding: 18px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: #414d43 transparent;
+}
+.mapInfo h2 {
+  font-size: 19px;
+  overflow-wrap: anywhere;
+  letter-spacing: -0.5px;
+  margin-bottom: 6px;
+  font-weight: 750;
+}
+.mapInfo .label {
+  margin: 14px 0;
+}
+.mapInfo p {
+  margin-bottom: 12px;
+  overflow-wrap: anywhere;
+}
+.mapItem {
+  padding: 11px 4px;
+  border-top: 1px solid var(--edge);
+  text-align: left;
+  width: 100%;
+  font-size: 13px;
+}
+.mapItem:hover {
+  color: var(--accent);
+  background: #ffffff05;
+}
+.mapItem i {
+  height: 9px;
+  width: 9px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+.mapItem span,
+.mapItem > b {
+  min-width: 0;
+  flex: 1;
+}
+.mapItem b,
+.mapItem small,
+.mapTip b,
+.mapTip small {
+  display: block;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+.mapItem code {
+  font-size: 11px;
+}
+.mapClear {
+  font-size: 13px;
+  color: var(--accent);
+  overflow-wrap: anywhere;
+  margin-bottom: 10px;
+}
+.mapBox > small {
+  margin-top: 12px;
+}
+@media (max-width: 760px) {
+  .mapSplit {
+    grid-template-columns: minmax(0, 1fr);
+    --height: clamp(300px, 48dvh, 490px);
+  }
+  .mapInfo.panel {
+    height: auto;
+    max-height: 420px;
+    overscroll-behavior: auto;
+  }
+  .mapTools .search {
+    width: 100%;
+  }
+  .mapTools label,
+  .mapTools code {
+    font-size: 11px;
+  }
+  .mapTools select {
+    padding: 0 6px;
+  }
+}
+.mapTools label {
+  margin-top: 0;
+}
+.mapItem span {
+  text-align: left;
+}
+.mapStage canvas:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -3px;
+}
