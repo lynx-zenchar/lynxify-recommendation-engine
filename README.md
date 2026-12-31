@@ -1,7 +1,12 @@
 # Lynxify Recommendation Engine
 
 Lynxify is a self-hosted music recommendation engine for Navidrome and Lynxify Android. It suggests what to play next based on how your music sounds, what you’ve just played, and your listening preferences.
+<img width="1853" height="945" alt="image" src="https://github.com/user-attachments/assets/60c83b50-b0a3-46aa-9fb1-003051258784" />
+<img width="1855" height="951" alt="image" src="https://github.com/user-attachments/assets/01ad9f94-293f-45d7-ab52-0918772f6bd7" />
+<img width="1859" height="955" alt="image" src="https://github.com/user-attachments/assets/915815ec-bd1f-4523-975c-473bf71466e6" />
 
+
+Yes, ik it's heavily vibed.
 ## How it works
 
 The analysis worker reads your music files and uses a pretrained Discogs-EffNet model to turn each recording into a 1,280-dimensional vector called an embedding. SQLite stores these embeddings so the engine can reuse them during playback.
