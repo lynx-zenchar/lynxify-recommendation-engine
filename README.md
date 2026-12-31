@@ -1,66 +1,58 @@
 # Lynxify Recommendation Engine
 
-[Full-library controls and first-run guide](FULL_LIBRARY.md)
+Lynxify is a self-hosted music recommendation engine for Navidrome and Lynxify Android. It suggests what to play next based on how your music sounds, what you’ve just played, and your listening preferences.
 
-[LAN](http://192.168.1.217:8765/) · [Tailscale](http://100.93.6.100:8765/) · [Localhost](http://127.0.0.1:8765/) · [Milestone 5 operations guide](DASHBOARD.md)
+## How it works
 
-See [Milestone 4 API deployment, authentication and endpoint reference](API.md).
+The analysis worker reads your music files and uses a pretrained Discogs-EffNet model to turn each recording into a 1,280-dimensional vector called an embedding. SQLite stores these embeddings so the engine can reuse them during playback.
 
-See [Milestone 3 audio analysis, recommendation commands and sample scores](RECOMMENDATIONS.md).
+When Lynxify requests recommendations, the engine combines the last three songs’ embeddings, giving the newest song the most weight. It compares that vector against eligible recordings using cosine similarity. It then ranks close matches using genre, tempo, energy, era, favorites, and optional listening feedback. Artist and album spacing help keep the queue varied.
 
-See [Milestone 2 catalog operations and test results](CATALOG.md) for indexing and optional Navidrome matching.
+## Run with Docker Compose
 
-## Milestone 1 audio benchmark
+You’ll need Linux, Docker Compose, curl, and a running Navidrome server. Run commands from the repository root.
 
-Milestone 1 is a local CPU benchmark. It does not run an API, modify Navidrome, index the full library or train a model. See [the roadmap](MILESTONES.md) and [the measured results](benchmarks/results/REPORT.md).
+1. Edit [compose.yaml](compose.yaml). Mount your Navidrome music folder read-only at `/music`. Set the external network and `NAVIDROME_URL` to match your installation. Remove or replace host IP bindings that don’t belong to your server. Keep localhost for local access.
+2. Create or update `.env` with your exact Navidrome username. Set `BENCH_USER` to your numeric UID and GID if they differ from the example.
 
-## Run on lynxblue
+```dotenv
+MUSIC_FOLDER=_library
+ENGINE_ADMINS=your_navidrome_username
+BENCH_USER=1000:1000
+```
 
-Requires Linux cgroup v2 with PSI, Docker Compose, curl, and Python 3 with NumPy for the host report. The container uses Python 3.11. Adjust the read-only music mount in compose.yaml for other hosts. Set BENCH_USER to your numeric uid:gid if different from 1000:1000.
-
-Run from the project root. Setup needs internet access. Analysis uses an isolated container with networking disabled.
+3. On a fresh installation, create the data directory, download and verify the model, build the containers, and initialize the catalog. The directory owner must match `BENCH_USER`.
 
 ```sh
+sudo install -d -o "$(id -u)" -g "$(id -g)" /srv/services/lynxify-engine/data/_library
 ./benchmarks/setup.sh
-docker compose run --rm --entrypoint python worker -m unittest discover -s tests
-# Select only once per dataset. Skip this command for the retained sample.
-docker compose run --rm worker select
-for t in 1 2 4 8; do
-    docker compose run --rm worker "solo$t" --threads "$t"
-done
-docker compose run --rm worker drill --threads 1 --count 4 --drill
-python3 benchmarks/report.py solo4
+docker compose run --rm --entrypoint python worker -c '
+from pathlib import Path
+from lynxify_engine.catalog import connect
+from lynxify_engine.library import identity
+with connect("/data/_library/catalog.db") as db:
+    db.execute("INSERT OR IGNORE INTO source VALUES(1,?)", (identity(Path("/music")),))
+'
 ```
 
-Each run name must be unique. Archive benchmarks/results before recreating a dataset or repeating the whole matrix. Keep sample.json alongside the measurements because the vector keys are sample indexes. Local paths, raw logs and vectors are ignored by Git. The sample uses a fixed seed, up to five metadata probes per top-level folder, one track per eligible folder where possible, and additional formats and duration extremes. It enumerates names under the music mount. Only selected audio is analyzed.
-
-Fixed runs are for controlled measurements and do not defer. Use the following for adaptive operation.
+4. Start the services.
 
 ```sh
-docker compose run --rm worker adaptive_trial --adaptive --threads 8
+docker compose up -d --wait api worker
 ```
 
-The adaptive controller checks host memory, CPU, memory and I/O pressure, and swap activity every five seconds. Budget reductions take effect after the current track. Recovery requires 60 stable seconds per step. The drill injects a single low-memory reading into this same path. Adaptive runs retain timings only. Fixed runs also retain normalized vectors.
+5. Open the [dashboard](http://127.0.0.1:8765/), sign in with Navidrome, and select **Analysis → Start full-library analysis**.
 
-Python concurrency uses concurrent.futures. ThreadPoolExecutor overlaps metadata reads and runs the host monitor during builds. ProcessPoolExecutor isolates one resident TensorFlow model so shutdown releases its runtime. TensorFlow uses the selected number of intra-op threads. A separate model per CPU thread would multiply memory use.
+## Connect Lynxify Android
 
-## Development tests
+Navidrome handles authentication, library permissions, and streaming. The engine matches analyzed recordings to songs the signed-in user can access and returns up to five suggestions.
 
-```sh
-./benchmarks/matrix.sh
-python3 benchmarks/report.py
-```
+In **Avatar → Autoplay & Discovery**, enable **Audio similarity**. Use the configured Tailscale address or a trusted HTTPS endpoint reachable from your phone. Android uses your Navidrome credentials to establish an engine session and falls back to local recommendations when unavailable. **Personalized learning** is optional.
 
-This uses the sibling Kotlin/dev2 project, its cached Gradle dependencies and a disposable Android 14 emulator with KVM and no published ports. It compiles debug Kotlin with tasks forced and the build cache disabled. It starts the emulator for the second set and removes it on exit. No app installation or account access is needed. A simultaneous 30-second silent FFmpeg decode checks real-time progress. It cannot measure Android audio dropouts.
+[Analysis controls](FULL_LIBRARY.md) · [Music map](MUSIC_MAP.md) · [Personalization](PERSONALIZATION.md) · [API](API.md)
 
-## Dependencies and model
+## License
 
-The [Discogs-EffNet v1 model](https://essentia.upf.edu/models/feature-extractors/discogs-effnet/discogs-effnet-bs64-1.json) by Pablo Alonso is distributed separately by MTG under [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/). See the [Essentia terms](https://essentia.upf.edu/models.html) before redistribution or commercial use. The setup script checks the SHA-256 pinned from the initial HTTPS download. Model weights stay outside source control.
+The project’s original code and documentation are available under the [MIT License](LICENSE).
 
-To update the Python environment deliberately, run uv lock followed by uv export --no-dev --no-emit-project -o requirements.txt and rebuild the image. Docker installs the hashed export.
-
-## Progress and cross-track parallelism
-
-The worker has a shared 6 GiB RAM ceiling across all processes, with container swap disabled and an eight-CPU ceiling. The original benchmark used 4 GiB. The fixed pool supports up to four processes.
-
-Use `python3 benchmarks/status.py` for progress during a run. For the separate throughput experiment run `docker compose run --rm worker pool4 --workers 4` with the emulator stopped and no other benchmark running. Each of four executor processes owns one model with one inference thread. This fixed trial uses more memory and does not adapt to load. Inspect its neighbors using `python3 benchmarks/report.py pool4`.
+The separately downloaded [Discogs-EffNet model](https://essentia.upf.edu/models/feature-extractors/discogs-effnet/discogs-effnet-bs64-1.json) by Pablo Alonso is licensed under [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/).
